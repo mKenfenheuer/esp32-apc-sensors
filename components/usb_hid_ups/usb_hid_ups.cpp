@@ -124,14 +124,17 @@ void UsbHidUps::publish_(const ups_status_t &st) {
   publish_float(this->input_transfer_high_, st.connected ? st.input_transfer_high : nan);
   publish_float(this->load_, st.connected ? st.load : nan);
   publish_float(this->realpower_nominal_, st.connected ? st.realpower_nominal : nan);
+  publish_float(this->realpower_, st.connected ? st.realpower : nan);
+  publish_float(this->apparent_power_, st.connected ? st.power : nan);
+  publish_float(this->apparent_power_nominal_, st.connected ? st.power_nominal : nan);
 #endif
 
   char flags[48];
   ups_status_format_flags(&st, flags, sizeof(flags));
   if (this->last_flags_ != flags) {
     this->last_flags_ = flags;
-    ESP_LOGD(TAG, "Status %s, charge %.0f %%, runtime %.0f s, battery %.2f V, input %.1f V, load %.0f %%", flags,
-             st.battery_charge, st.battery_runtime, st.battery_voltage, st.input_voltage, st.load);
+    ESP_LOGD(TAG, "Status %s, charge %.0f %%, runtime %.0f s, battery %.2f V, input %.1f V, load %.0f %% (%.0f W)",
+             flags, st.battery_charge, st.battery_runtime, st.battery_voltage, st.input_voltage, st.load, st.realpower);
   }
 
 #ifdef USE_TEXT_SENSOR

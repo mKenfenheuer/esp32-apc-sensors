@@ -2,6 +2,7 @@ import esphome.codegen as cg
 from esphome.components import sensor
 import esphome.config_validation as cv
 from esphome.const import (
+    DEVICE_CLASS_APPARENT_POWER,
     DEVICE_CLASS_BATTERY,
     DEVICE_CLASS_DURATION,
     DEVICE_CLASS_POWER,
@@ -12,6 +13,7 @@ from esphome.const import (
     UNIT_PERCENT,
     UNIT_SECOND,
     UNIT_VOLT,
+    UNIT_VOLT_AMPS,
     UNIT_WATT,
 )
 
@@ -61,6 +63,34 @@ SENSORS = {
     "input_transfer_low": (_volts(0, entity_category=ENTITY_CATEGORY_DIAGNOSTIC), "set_input_transfer_low_sensor"),
     "input_transfer_high": (_volts(0, entity_category=ENTITY_CATEGORY_DIAGNOSTIC), "set_input_transfer_high_sensor"),
     "load": (_percent(icon=ICON_GAUGE, state_class=STATE_CLASS_MEASUREMENT), "set_load_sensor"),
+    # Measured power if the UPS reports it, otherwise load * nominal power.
+    "realpower": (
+        sensor.sensor_schema(
+            unit_of_measurement=UNIT_WATT,
+            accuracy_decimals=0,
+            device_class=DEVICE_CLASS_POWER,
+            state_class=STATE_CLASS_MEASUREMENT,
+        ),
+        "set_realpower_sensor",
+    ),
+    "apparent_power": (
+        sensor.sensor_schema(
+            unit_of_measurement=UNIT_VOLT_AMPS,
+            accuracy_decimals=0,
+            device_class=DEVICE_CLASS_APPARENT_POWER,
+            state_class=STATE_CLASS_MEASUREMENT,
+        ),
+        "set_apparent_power_sensor",
+    ),
+    "apparent_power_nominal": (
+        sensor.sensor_schema(
+            unit_of_measurement=UNIT_VOLT_AMPS,
+            accuracy_decimals=0,
+            device_class=DEVICE_CLASS_APPARENT_POWER,
+            entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+        ),
+        "set_apparent_power_nominal_sensor",
+    ),
     "realpower_nominal": (
         sensor.sensor_schema(
             unit_of_measurement=UNIT_WATT,

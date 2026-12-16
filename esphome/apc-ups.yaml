@@ -64,6 +64,8 @@ sensor:
       name: Input voltage
     load:
       name: Load
+    realpower:
+      name: Power
     battery_charge_low:
       name: Battery charge low limit
     battery_runtime_low:

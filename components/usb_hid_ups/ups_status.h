@@ -43,7 +43,10 @@ typedef struct {
     float input_transfer_high;    /* input.transfer.high, V */
     float output_voltage;         /* output.voltage, V */
     float load;                   /* ups.load, % */
+    float realpower;              /* ups.realpower, W: reported, or load * realpower_nominal */
     float realpower_nominal;      /* ups.realpower.nominal, W */
+    float power;                  /* ups.power, VA: reported, or load * power_nominal */
+    float power_nominal;          /* ups.power.nominal, VA */
     float delay_shutdown;         /* ups.delay.shutdown, s */
     char battery_mfr_date[16];    /* battery.mfr.date, YYYY-MM-DD (APC reports 2001-01-01 until set) */
     char ups_mfr_date[16];        /* ups.mfr.date, YYYY-MM-DD */

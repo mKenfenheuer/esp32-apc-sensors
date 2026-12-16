@@ -43,6 +43,8 @@ cp secrets.example.yaml secrets.yaml      # then set the API key
 | sensor | `battery_voltage` | Battery voltage in V |
 | sensor | `input_voltage` | Mains voltage in V (0 V on battery) |
 | sensor | `load` | Load in %; the BX500MI only measures it on battery |
+| sensor | `realpower` | Active power in W: reported by the UPS, otherwise load × `realpower_nominal`. The BX500MI reports 0 W on mains because it only measures the load on battery |
+| sensor | `apparent_power`, `apparent_power_nominal` | Apparent power in VA, for UPS models that report a VA rating (the BX500MI does not) |
 | sensor | `battery_charge_low`, `battery_runtime_low` | Thresholds at which the UPS signals low battery |
 | sensor | `battery_voltage_nominal`, `input_voltage_nominal`, `input_transfer_low`, `input_transfer_high`, `realpower_nominal` | Rated values (diagnostic) |
 | binary_sensor | `online` | Mains power present |

@@ -47,6 +47,9 @@ class UsbHidUps : public Component {
   void set_input_transfer_high_sensor(sensor::Sensor *s) { this->input_transfer_high_ = s; }
   void set_load_sensor(sensor::Sensor *s) { this->load_ = s; }
   void set_realpower_nominal_sensor(sensor::Sensor *s) { this->realpower_nominal_ = s; }
+  void set_realpower_sensor(sensor::Sensor *s) { this->realpower_ = s; }
+  void set_apparent_power_sensor(sensor::Sensor *s) { this->apparent_power_ = s; }
+  void set_apparent_power_nominal_sensor(sensor::Sensor *s) { this->apparent_power_nominal_ = s; }
 #endif
 #ifdef USE_BINARY_SENSOR
   void set_connected_binary_sensor(binary_sensor::BinarySensor *s) { this->connected_ = s; }
@@ -91,6 +94,9 @@ class UsbHidUps : public Component {
   sensor::Sensor *input_transfer_high_{nullptr};
   sensor::Sensor *load_{nullptr};
   sensor::Sensor *realpower_nominal_{nullptr};
+  sensor::Sensor *realpower_{nullptr};
+  sensor::Sensor *apparent_power_{nullptr};
+  sensor::Sensor *apparent_power_nominal_{nullptr};
 #endif
 #ifdef USE_BINARY_SENSOR
   binary_sensor::BinarySensor *connected_{nullptr};

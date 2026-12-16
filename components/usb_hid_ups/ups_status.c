@@ -58,6 +58,18 @@ void ups_status_read(ups_status_t *st)
     st->output_voltage = read_value(PATHS("Output.Voltage"));
     st->load = read_value(PATHS("Output.PercentLoad", "PowerConverter.PercentLoad", "PowerSummary.PercentLoad"));
     st->realpower_nominal = read_value(PATHS("ConfigActivePower"));
+    st->power_nominal = read_value(PATHS("ConfigApparentPower"));
+
+    /* Measured power if the UPS reports it; otherwise derived from the load, as NUT
+     * does. The APC BX500MI reports no power and measures the load only on battery. */
+    st->realpower = read_value(PATHS("Output.ActivePower", "PowerConverter.ActivePower", "PowerSummary.ActivePower"));
+    if (isnan(st->realpower) && !isnan(st->load) && !isnan(st->realpower_nominal)) {
+        st->realpower = st->load * st->realpower_nominal / 100.0f;
+    }
+    st->power = read_value(PATHS("Output.ApparentPower", "PowerConverter.ApparentPower", "PowerSummary.ApparentPower"));
+    if (isnan(st->power) && !isnan(st->load) && !isnan(st->power_nominal)) {
+        st->power = st->load * st->power_nominal / 100.0f;
+    }
     st->delay_shutdown = read_value(PATHS("PowerSummary.DelayBeforeShutdown", "DelayBeforeShutdown"));
 
     format_date(read_value(PATHS("Battery.ManufacturerDate", "PowerSummary.ManufacturerDate")),
@@ -146,7 +158,10 @@ int ups_status_to_json(const ups_status_t *st, char *buf, size_t buf_len)
     NUM("input.transfer.high", st->input_transfer_high, 0);
     NUM("output.voltage", st->output_voltage, 1);
     NUM("ups.load", st->load, 0);
+    NUM("ups.realpower", st->realpower, 0);
     NUM("ups.realpower.nominal", st->realpower_nominal, 0);
+    NUM("ups.power", st->power, 0);
+    NUM("ups.power.nominal", st->power_nominal, 0);
     NUM("ups.delay.shutdown", st->delay_shutdown, 0);
 #undef NUM
     if (st->battery_mfr_date[0]) {
