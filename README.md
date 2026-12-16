@@ -91,7 +91,7 @@ pio run -t upload && pio device monitor
 
 **Dates** `Battery.ManufacturerDate` reads 2001-01-01 until someone sets the battery date. `UPS.ManufacturerDate` holds the actual production date of the UPS.
 
-**Recovery** A control transfer that never completes cannot be cancelled. If no poll succeeds for 60 s, the firmware restarts.
+**Recovery** Several times an hour the UPS stops answering a `GET_REPORT`, and the request never completes. The ESP-IDF USB host library cannot time out or cancel a control transfer, so after two failed polls the driver switches the USB port off and on again. The UPS gets a bus reset and enumerates afresh; in a test it answered again after about one second. The ESPHome component holds back a disconnect for 30 s, so Home Assistant sees no gap. If the UPS does not come back within 60 s, the firmware restarts.
 
 ## License
 

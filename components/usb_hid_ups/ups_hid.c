@@ -50,6 +50,9 @@ static const char *TAG = "ups_hid";
 #define PATH_MAX_LEN             160
 #define MIN_POLL_SPACING_US      (1000 * 1000)
 #define POLL_WATCHDOG_US         (60LL * 1000 * 1000)  /* restart after a minute without a successful poll */
+#define STUCK_POLLS_TO_RECOVER   2                     /* polls with a hung control transfer before a port power cycle */
+#define PORT_OFF_US              (500LL * 1000)
+#define RECOVERY_TIMEOUT_US      (60LL * 1000 * 1000)  /* restart if the UPS is not back by then */
 
 /* Input report usages that trigger an immediate poll when they contradict the polled value. */
 static const uint32_t s_trigger_usages[] = {
@@ -667,14 +670,36 @@ fail:
     return err;
 }
 
+/* The APC Back-UPS sometimes stops answering control requests: a GET_REPORT never
+ * completes. The USB Host Library cannot time out or cancel a control transfer
+ * (usb_transfer_t.timeout_ms is not implemented, EP0 cannot be halted), so the
+ * worker switches the root port off. That ends the transfer with NO_DEVICE and
+ * produces a regular disconnect; after close_device() the port is switched on
+ * again, the UPS gets a bus reset and enumerates afresh. A board restart remains
+ * the fallback if the UPS does not come back. */
+static bool start_port_power_cycle(void)
+{
+    esp_err_t err = usb_host_lib_set_root_port_power(false);
+    if (err != ESP_OK) {
+        UPS_LOGE(TAG, "switching the USB port off: %s", esp_err_to_name(err));
+        return false;
+    }
+    return true;
+}
+
 static void worker_task(void *arg)
 {
     int64_t next_poll_us = 0;
     int64_t last_poll_us = 0;
     int64_t last_ok_poll_us = 0;
+    int64_t recovery_started_us = 0;   /* 0: no port power cycle in progress */
+    bool port_off = false;
+    int stuck_polls = 0;
     for (;;) {
         TickType_t wait = portMAX_DELAY;
-        if (s.connected) {
+        if (recovery_started_us) {
+            wait = pdMS_TO_TICKS(100);
+        } else if (s.connected) {
             const int64_t remaining_us = next_poll_us - esp_timer_get_time();
             wait = remaining_us > 0 ? pdMS_TO_TICKS(remaining_us / 1000) : 0;
         }
@@ -688,6 +713,7 @@ static void worker_task(void *arg)
                 } else if (open_device(msg.addr) == ESP_OK) {
                     next_poll_us = 0;  /* poll right away */
                     last_ok_poll_us = esp_timer_get_time();
+                    stuck_polls = 0;
                 }
                 break;
             case MSG_DEV_GONE:
@@ -708,13 +734,38 @@ static void worker_task(void *arg)
             continue;
         }
 
+        if (recovery_started_us) {
+            const int64_t now = esp_timer_get_time();
+            /* Power the port on again once the old device is closed. The hub driver
+             * refuses while it still recycles the port, so retry until it accepts. */
+            if (port_off && !s.dev && now - recovery_started_us >= PORT_OFF_US &&
+                usb_host_lib_set_root_port_power(true) == ESP_OK) {
+                port_off = false;
+                UPS_LOGI(TAG, "USB port switched on again, waiting for the UPS");
+            }
+            if (now - recovery_started_us > RECOVERY_TIMEOUT_US) {
+                UPS_LOGE(TAG, "UPS did not come back after the USB port power cycle, restarting");
+                esp_restart();
+            }
+        }
+
         if (s.connected && esp_timer_get_time() >= next_poll_us) {
             last_poll_us = esp_timer_get_time();
             if (poll_features() > 0) {
                 last_ok_poll_us = esp_timer_get_time();
+                stuck_polls = 0;
+                if (recovery_started_us) {
+                    UPS_LOGI(TAG, "UPS answers again after %lld ms",
+                             (last_ok_poll_us - recovery_started_us) / 1000);
+                    recovery_started_us = 0;
+                }
+            } else if (s.ctrl_pending && !recovery_started_us && ++stuck_polls >= STUCK_POLLS_TO_RECOVER) {
+                UPS_LOGW(TAG, "UPS stopped answering control requests, power-cycling the USB port");
+                if (start_port_power_cycle()) {
+                    recovery_started_us = esp_timer_get_time();
+                    port_off = true;
+                }
             } else if (esp_timer_get_time() - last_ok_poll_us > POLL_WATCHDOG_US) {
-                /* A control transfer that never completes cannot be cancelled; the
-                 * USB host stack only recovers with a restart. */
                 UPS_LOGE(TAG, "no successful poll for %lld s, restarting", POLL_WATCHDOG_US / 1000000);
                 esp_restart();
             }

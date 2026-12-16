@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdarg>
 
+#include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
 #include "ups_hid_log.h"
@@ -38,9 +39,11 @@ void UsbHidUps::on_driver_event_(ups_hid_event_t event, void *arg) {
   auto *self = static_cast<UsbHidUps *>(arg);
   switch (event) {
     case UPS_HID_EVENT_CONNECTED:
+      self->polled_ = false;
       self->new_device_ = true;
       break;
     case UPS_HID_EVENT_POLLED:
+      self->polled_ = true;
       if (self->new_device_.exchange(false)) {
         self->dump_pending_ = true;
       }
@@ -58,11 +61,32 @@ void UsbHidUps::loop() {
   }
   ups_status_t st;
   ups_status_read(&st);
-  if (this->dump_pending_.exchange(false) && this->dump_fields_) {
+  // Dump once per boot: the driver reconnects after a USB port power cycle.
+  if (this->dump_pending_.exchange(false) && this->dump_fields_ && !this->dumped_) {
+    this->dumped_ = true;
     ups_hid_dump();
   }
-  if (st.connected && !st.status_valid) {
-    return;  // attached, first poll still running
+  if (st.connected && (!st.status_valid || !this->polled_)) {
+    return;  // attached, first poll still running: input reports alone are incomplete
+  }
+
+  // Hold back a disconnect for a grace period: the driver power-cycles the USB
+  // port when the UPS stops answering, and the UPS is usually back within seconds.
+  if (st.connected) {
+    this->was_connected_ = true;
+    this->disconnected_ms_ = 0;
+    this->cancel_timeout("disconnect");
+  } else if (this->was_connected_) {
+    const uint32_t now = millis();
+    if (this->disconnected_ms_ == 0) {
+      this->disconnected_ms_ = now != 0 ? now : 1;
+      ESP_LOGD(TAG, "UPS disconnected, waiting %" PRIu32 " ms before reporting it", DISCONNECT_GRACE_MS);
+      this->set_timeout("disconnect", DISCONNECT_GRACE_MS, [this]() { this->update_pending_ = true; });
+      return;
+    }
+    if (now - this->disconnected_ms_ < DISCONNECT_GRACE_MS) {
+      return;
+    }
   }
   this->publish_(st);
 }

@@ -79,7 +79,13 @@ class UsbHidUps : public Component {
   std::atomic<bool> update_pending_{true};
   std::atomic<bool> dump_pending_{false};
   std::atomic<bool> new_device_{false};
+  std::atomic<bool> polled_{false};  // a full feature poll finished since the last connect
   std::string last_flags_;
+  bool dumped_{false};
+  bool was_connected_{false};
+  uint32_t disconnected_ms_{0};  // millis() when the UPS went away, 0 while connected
+
+  static constexpr uint32_t DISCONNECT_GRACE_MS = 30000;
 
 #ifdef USE_SENSOR
   sensor::Sensor *battery_charge_{nullptr};
