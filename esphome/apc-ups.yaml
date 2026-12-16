@@ -1,0 +1,114 @@
+# APC Back-UPS sensor for Home Assistant
+# Board: Waveshare ESP32-P4-Nano (ESP32-P4 rev v3.2, 16 MB flash, 32 MB PSRAM, IP101 Ethernet)
+# The UPS is connected to the board's USB 2.0 HS OTG port.
+#
+# ESPHome Device Builder add-on: paste this file as a new device and add
+# "apc_ups_api_key" to the add-on's secrets (see secrets.example.yaml).
+
+esphome:
+  name: apc-ups
+  friendly_name: APC Back-UPS
+
+esp32:
+  board: esp32-p4_r3
+  variant: esp32p4
+  flash_size: 16MB
+  cpu_frequency: 360MHZ  # ESPHome marks 400 MHz on the P4 as experimental
+  framework:
+    type: esp-idf
+
+substitutions:
+  # The ESPHome Device Builder add-on loads the component from GitHub.
+  # For local development: esphome -s component_source ../components run apc-ups.yaml
+  component_source: github://mKenfenheuer/esp32-apc-sensors@main
+
+external_components:
+  - source: ${component_source}
+    components: [usb_hid_ups]
+    refresh: 1d
+
+logger:
+  hardware_uart: UART0
+
+api:
+  encryption:
+    key: !secret apc_ups_api_key
+
+ota:
+  - platform: esphome
+    encryption: {}  # uses the api encryption key
+
+ethernet:
+  type: IP101
+  mdc_pin: GPIO31
+  mdio_pin: GPIO52
+  power_pin: GPIO51
+  clk:
+    mode: CLK_EXT_IN
+    pin: GPIO50
+  phy_addr: 1
+
+usb_hid_ups:
+  id: ups
+  poll_interval: 10s
+
+sensor:
+  - platform: usb_hid_ups
+    battery_charge:
+      name: Battery charge
+    battery_runtime:
+      name: Battery runtime
+    battery_voltage:
+      name: Battery voltage
+    input_voltage:
+      name: Input voltage
+    load:
+      name: Load
+    battery_charge_low:
+      name: Battery charge low limit
+    battery_runtime_low:
+      name: Battery runtime low limit
+    battery_voltage_nominal:
+      name: Battery voltage nominal
+    input_voltage_nominal:
+      name: Input voltage nominal
+    input_transfer_low:
+      name: Input transfer low
+    input_transfer_high:
+      name: Input transfer high
+    realpower_nominal:
+      name: Nominal power
+
+binary_sensor:
+  - platform: usb_hid_ups
+    online:
+      name: Mains power
+    on_battery:
+      name: On battery
+    charging:
+      name: Charging
+    discharging:
+      name: Discharging
+    low_battery:
+      name: Battery low
+    replace_battery:
+      name: Replace battery
+    overload:
+      name: Overload
+    connected:
+      name: UPS connected
+
+text_sensor:
+  - platform: usb_hid_ups
+    status:
+      name: Status
+    manufacturer:
+      name: Manufacturer
+    model:
+      name: Model
+    serial_number:
+      name: Serial number
+    ups_mfr_date:
+      name: UPS manufacturing date
+    battery_mfr_date:
+      name: Battery date

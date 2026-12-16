@@ -1,0 +1,12 @@
+.pio/
+.vscode/
+sdkconfig.*
+!sdkconfig.defaults
+managed_components/
+dependencies.lock
+
+# ESPHome
+.venv/
+esphome/secrets.yaml
+esphome/.esphome/
+__pycache__/
